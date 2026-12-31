@@ -1,0 +1,644 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="format-detection" content="telephone=no">
+<meta name="theme-color" content="#000000">
+<title>计算器</title>
+<style>
+  :root {
+    --phone-w: 320px;
+    --pad: calc(var(--phone-w) * 0.05);
+    --gap: calc(var(--phone-w) * 0.03);
+  }
+
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+  html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+
+  html, body { height: 100%; }
+
+  body {
+    margin: 0;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: radial-gradient(circle at 50% 20%, #16161a 0%, #000 70%);
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Helvetica Neue", "PingFang SC", "Microsoft YaHei", Arial, sans-serif;
+    color: #fff;
+    overflow: hidden;
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
+
+  #fx {
+    position: fixed;
+    left: 0;
+    top: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+    pointer-events: none;
+    z-index: 10;
+  }
+
+  #bootHint {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 14px;
+    padding: 0 16px;
+    text-align: center;
+    font-size: 12px;
+    line-height: 1.5;
+    color: #8e8e93;
+    z-index: 20;
+    pointer-events: none;
+  }
+
+  .phone {
+    position: relative;
+    z-index: 1;
+    width: var(--phone-w);
+    height: calc(var(--phone-w) * 2.1);
+    padding: calc(var(--phone-w) * 0.06) var(--pad) calc(var(--phone-w) * 0.07);
+    background: #000;
+    border-radius: calc(var(--phone-w) * 0.09);
+    box-shadow: 0 0 0 1px #1c1c1e, 0 30px 80px rgba(0, 0, 0, .75);
+    display: flex;
+    flex-direction: column;
+    gap: var(--gap);
+  }
+
+  .screen {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    align-items: flex-end;
+    gap: calc(var(--phone-w) * 0.012);
+    padding: 0 calc(var(--phone-w) * 0.025) calc(var(--phone-w) * 0.015);
+    overflow: hidden;
+  }
+
+  .expr {
+    min-height: 1.2em;
+    font-size: calc(var(--phone-w) * 0.062);
+    color: rgba(255, 255, 255, .55);
+    letter-spacing: .02em;
+    white-space: nowrap;
+  }
+
+  .result-wrap {
+    display: flex;
+    justify-content: flex-end;
+    max-width: 100%;
+  }
+
+  .result-wrap.egg {
+    animation: glow 1.8s ease-in-out .55s infinite;
+  }
+
+  .result {
+    font-size: calc(var(--phone-w) * 0.2);
+    font-weight: 300;
+    line-height: 1.05;
+    color: #fff;
+    white-space: nowrap;
+  }
+
+  .result.egg {
+    font-weight: 800;
+    letter-spacing: .04em;
+    color: #ffd60a;
+    text-shadow:
+      0 0 calc(var(--phone-w) * 0.03) rgba(255, 205, 40, .85),
+      0 0 calc(var(--phone-w) * 0.09) rgba(255, 150, 0, .55);
+    animation: pop .55s cubic-bezier(.2, 1.5, .4, 1);
+  }
+
+  @keyframes pop {
+    from { transform: scale(.4); opacity: 0; }
+    to { transform: scale(1); opacity: 1; }
+  }
+
+  @keyframes glow {
+    0%, 100% { filter: drop-shadow(0 0 calc(var(--phone-w) * 0.025) rgba(255, 196, 0, .55)); }
+    50% { filter: drop-shadow(0 0 calc(var(--phone-w) * 0.06) rgba(255, 210, 60, .95)); }
+  }
+
+  .keys {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    grid-template-rows: repeat(5, 1fr);
+    gap: var(--gap);
+    height: calc(var(--phone-w) * 1.1325);
+  }
+
+  .key {
+    border: 0;
+    padding: 0;
+    border-radius: 999px;
+    background: #333;
+    color: #fff;
+    font: inherit;
+    font-size: calc(var(--phone-w) * 0.07);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    touch-action: manipulation;
+    -webkit-appearance: none;
+    appearance: none;
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+    transition: filter .12s, background .15s, color .15s, transform .08s;
+  }
+
+  .key:active { filter: brightness(1.45); transform: scale(.97); }
+
+  .key.fn { background: #a5a5a5; color: #000; }
+
+  .key.op {
+    background: #ff9f0a;
+    font-size: calc(var(--phone-w) * 0.088);
+  }
+
+  .key.op.active { background: #fff; color: #ff9f0a; }
+
+  .key.zero {
+    grid-column: span 2;
+    justify-content: flex-start;
+    padding-left: calc(var(--phone-w) * 0.082);
+  }
+</style>
+</head>
+<body>
+<canvas id="fx"></canvas>
+
+<main class="phone">
+  <div class="screen">
+    <div class="expr" id="expr"></div>
+    <div class="result-wrap" id="resultWrap">
+      <div class="result" id="result">0</div>
+    </div>
+  </div>
+
+  <div class="keys">
+    <button type="button" class="key fn" data-action="clear" id="clearBtn">AC</button>
+    <button type="button" class="key fn" data-action="sign">+/−</button>
+    <button type="button" class="key fn" data-action="percent">%</button>
+    <button type="button" class="key op" data-op="÷">÷</button>
+
+    <button type="button" class="key" data-digit="7">7</button>
+    <button type="button" class="key" data-digit="8">8</button>
+    <button type="button" class="key" data-digit="9">9</button>
+    <button type="button" class="key op" data-op="×">×</button>
+
+    <button type="button" class="key" data-digit="4">4</button>
+    <button type="button" class="key" data-digit="5">5</button>
+    <button type="button" class="key" data-digit="6">6</button>
+    <button type="button" class="key op" data-op="−">−</button>
+
+    <button type="button" class="key" data-digit="1">1</button>
+    <button type="button" class="key" data-digit="2">2</button>
+    <button type="button" class="key" data-digit="3">3</button>
+    <button type="button" class="key op" data-op="+">+</button>
+
+    <button type="button" class="key zero" data-digit="0">0</button>
+    <button type="button" class="key" data-action="dot">.</button>
+    <button type="button" class="key op" data-action="equals">=</button>
+  </div>
+</main>
+
+<div id="bootHint">数字点了不变？请用浏览器打开，或把本页放到网址后从微信链接进入（微信本地文件预览不执行脚本）。</div>
+
+<script>
+(function () {
+  'use strict';
+
+  var resultEl = document.getElementById('result');
+  var exprEl = document.getElementById('expr');
+  var clearBtn = document.getElementById('clearBtn');
+  var keysEl = document.querySelector('.keys');
+  var bootHint = document.getElementById('bootHint');
+  var opButtons = Array.prototype.slice.call(document.querySelectorAll('.key.op'));
+  if (bootHint) bootHint.style.display = 'none';
+
+  /* 布局：用 JS 算出 px 写进 --phone-w，绕开 iOS 微信对 dvh/min() 的兼容问题 */
+  function fitPhone() {
+    var vw = window.innerWidth || document.documentElement.clientWidth || 320;
+    var vh = window.innerHeight || document.documentElement.clientHeight || 568;
+    var w = Math.min(vw * 0.92, 400, (vh * 0.96) / 2.1);
+    if (w < 120) w = 120;
+    if (document.documentElement.style.setProperty) {
+      document.documentElement.style.setProperty('--phone-w', w.toFixed(2) + 'px');
+    }
+  }
+  fitPhone();
+  window.addEventListener('resize', fitPhone);
+  window.addEventListener('orientationchange', function () { setTimeout(fitPhone, 150); });
+  window.addEventListener('pageshow', fitPhone);
+  setTimeout(fitPhone, 300);
+  setTimeout(fitPhone, 800);
+
+  var current = '0';
+  var accumulator = null;
+  var pendingOp = null;
+  var waitingForOperand = false;
+  var justEvaluated = false;
+  var error = false;
+  var egg = false;
+  var exprText = '';
+
+  var EGG_A = 47000;
+  var EGG_OP = '÷';
+  var EGG_B = 188;
+  var EGG_TEXT = '元旦快乐';
+
+  function trimNumber(n) {
+    return Number(n.toPrecision(10));
+  }
+
+  function formatInput(s) {
+    var neg = s.charAt(0) === '-';
+    var body = neg ? s.slice(1) : s;
+    var parts = body.split('.');
+    var out = Number(parts[0] || '0').toLocaleString('en-US');
+    if (body.indexOf('.') !== -1) out += '.' + (parts[1] || '');
+    return (neg ? '-' : '') + out;
+  }
+
+  function formatNumber(n) {
+    if (!Number.isFinite(n)) return '错误';
+    if (n === 0) return '0';
+    var abs = Math.abs(n);
+    if (abs >= 1e12 || abs < 1e-9) return n.toExponential(6).replace('e+', 'e');
+    return trimNumber(n).toLocaleString('en-US', { maximumFractionDigits: 9 });
+  }
+
+  function compute(a, b, op) {
+    switch (op) {
+      case '+': return a + b;
+      case '−': return a - b;
+      case '×': return a * b;
+      case '÷': return b === 0 ? Infinity : a / b;
+      default: return b;
+    }
+  }
+
+  function render() {
+    exprEl.textContent = exprText;
+
+    resultEl.classList.toggle('egg', egg);
+    resultEl.parentElement.classList.toggle('egg', egg);
+    resultEl.textContent = egg ? EGG_TEXT : (error ? '错误' : formatInput(current));
+
+    if (egg) {
+      resultEl.style.fontSize = 'calc(var(--phone-w) * 0.155)';
+    } else if (error) {
+      resultEl.style.fontSize = 'calc(var(--phone-w) * 0.15)';
+    } else {
+      var len = resultEl.textContent.length;
+      var size = len <= 6 ? 0.2 : Math.max(0.085, 0.2 - (len - 6) * 0.013);
+      resultEl.style.fontSize = 'calc(var(--phone-w) * ' + size + ')';
+    }
+
+    var activeOp = !egg && !error && waitingForOperand ? pendingOp : null;
+    opButtons.forEach(function (btn) {
+      if (btn.dataset.op) btn.classList.toggle('active', btn.dataset.op === activeOp);
+    });
+
+    clearBtn.textContent = (current === '0' && !error && !egg && !exprText) ? 'AC' : 'C';
+  }
+
+  function resetForNewEntry() {
+    current = '0';
+    accumulator = null;
+    pendingOp = null;
+    waitingForOperand = false;
+    justEvaluated = false;
+    error = false;
+    egg = false;
+    exprText = '';
+    stopCelebration();
+  }
+
+  function clearAll() {
+    resetForNewEntry();
+    render();
+  }
+
+  function inputDigit(d) {
+    if (error || justEvaluated || egg) resetForNewEntry();
+
+    if (waitingForOperand) {
+      current = d;
+      waitingForOperand = false;
+    } else if (current === '0') {
+      current = d;
+    } else if (current === '-0') {
+      current = '-' + d;
+    } else if (current.replace(/[-.]/g, '').length >= 9) {
+      return;
+    } else {
+      current += d;
+    }
+    render();
+  }
+
+  function inputDot() {
+    if (error || justEvaluated || egg) resetForNewEntry();
+
+    if (waitingForOperand) {
+      current = '0.';
+      waitingForOperand = false;
+    } else if (current.indexOf('.') === -1) {
+      current += '.';
+    }
+    render();
+  }
+
+  function toggleSign() {
+    if (error) return;
+    if (egg) { egg = false; stopCelebration(); }
+    if (waitingForOperand) {
+      accumulator = -accumulator;
+      current = String(trimNumber(accumulator));
+      waitingForOperand = false;
+    } else if (current !== '0') {
+      current = current.charAt(0) === '-' ? current.slice(1) : '-' + current;
+    }
+    justEvaluated = false;
+    render();
+  }
+
+  function percent() {
+    if (error || egg) { resetForNewEntry(); render(); return; }
+    var v = parseFloat(current);
+    if (!Number.isFinite(v)) return;
+    current = String(trimNumber(v / 100));
+    waitingForOperand = false;
+    justEvaluated = false;
+    render();
+  }
+
+  function setOperator(op) {
+    if (error) resetForNewEntry();
+    if (egg) {
+      egg = false;
+      stopCelebration();
+      exprText = '';
+    }
+
+    var value = parseFloat(current);
+
+    if (pendingOp && !waitingForOperand) {
+      var res = compute(accumulator, value, pendingOp);
+      if (!Number.isFinite(res)) {
+        error = true;
+        current = '0';
+        accumulator = null;
+        pendingOp = null;
+        waitingForOperand = false;
+        justEvaluated = true;
+        render();
+        return;
+      }
+      accumulator = trimNumber(res);
+      current = String(accumulator);
+    } else if (!pendingOp) {
+      accumulator = value;
+    }
+
+    pendingOp = op;
+    waitingForOperand = true;
+    justEvaluated = false;
+    exprText = formatNumber(accumulator) + ' ' + op;
+    render();
+  }
+
+  function equals() {
+    if (error || egg) return;
+    if (!pendingOp) {
+      justEvaluated = true;
+      return;
+    }
+
+    var a = accumulator;
+    var b = waitingForOperand ? accumulator : parseFloat(current);
+    var hitEgg = a === EGG_A && pendingOp === EGG_OP && b === EGG_B;
+    var res = compute(a, b, pendingOp);
+
+    exprText = formatNumber(a) + ' ' + pendingOp + ' ' + formatNumber(b) + ' =';
+    pendingOp = null;
+    accumulator = null;
+    waitingForOperand = false;
+    justEvaluated = true;
+
+    if (hitEgg) {
+      current = '250';
+      egg = true;
+      render();
+      startCelebration();
+      return;
+    }
+
+    if (!Number.isFinite(res)) {
+      error = true;
+      current = '0';
+      render();
+      return;
+    }
+
+    current = String(trimNumber(res));
+    render();
+  }
+
+  /* 事件：touchend 直接算一次 + click 兜底，iOS 微信里点一下立刻有反应 */
+  var lastTouchTime = 0;
+
+  function activate(btn) {
+    if (btn.dataset.digit !== undefined) return inputDigit(btn.dataset.digit);
+    if (btn.dataset.op !== undefined) return setOperator(btn.dataset.op);
+    var action = btn.dataset.action;
+    if (action === 'clear') return clearAll();
+    if (action === 'sign') return toggleSign();
+    if (action === 'percent') return percent();
+    if (action === 'dot') return inputDot();
+    if (action === 'equals') return equals();
+  }
+
+  function keyFromEvent(e) {
+    var t = e.target;
+    if (!t || typeof t.closest !== 'function') return null;
+    var btn = t.closest('.key');
+    if (!btn || (keysEl && keysEl.contains && !keysEl.contains(btn))) return null;
+    return btn;
+  }
+
+  keysEl.addEventListener('touchstart', function () {}, { passive: true });
+
+  keysEl.addEventListener('touchend', function (e) {
+    if (e.changedTouches && e.changedTouches.length > 1) return;
+    var btn = keyFromEvent(e);
+    if (!btn) return;
+    e.preventDefault();
+    lastTouchTime = Date.now();
+    activate(btn);
+  }, { passive: false });
+
+  keysEl.addEventListener('click', function (e) {
+    if (Date.now() - lastTouchTime < 700) return;
+    var btn = keyFromEvent(e);
+    if (!btn) return;
+    activate(btn);
+  });
+
+  window.addEventListener('keydown', function (e) {
+    var k = e.key;
+    if (!k) return;
+    if (/^[0-9]$/.test(k)) return inputDigit(k);
+    if (k === '.') return inputDot();
+    if (k === '+') return setOperator('+');
+    if (k === '-') return setOperator('−');
+    if (k === '*' || k.toLowerCase() === 'x') return setOperator('×');
+    if (k === '/') { e.preventDefault(); return setOperator('÷'); }
+    if (k === 'Enter' || k === '=') { e.preventDefault(); return equals(); }
+    if (k === '%') return percent();
+    if (k === 'Escape' || k.toLowerCase() === 'c') return clearAll();
+    if (k === 'Backspace') {
+      e.preventDefault();
+      if (error || egg || justEvaluated) return clearAll();
+      if (waitingForOperand) return;
+      current = current.length > 1 ? current.slice(0, -1) : '0';
+      if (current === '-') current = '0';
+      render();
+    }
+  });
+
+  document.addEventListener('gesturestart', function (e) { e.preventDefault(); });
+  document.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+
+  /* 彩带 */
+  var canvas = document.getElementById('fx');
+  var ctx = canvas && canvas.getContext ? canvas.getContext('2d') : null;
+  var COLORS = ['#ff3b30', '#ff9f0a', '#ffd60a', '#ffffff', '#34c759', '#ff2d55', '#5ac8fa'];
+
+  var dpr = 1;
+  var W = 0;
+  var H = 0;
+  var particles = [];
+  var rafId = 0;
+  var lastSpawn = 0;
+  var spawnUntil = 0;
+
+  function resizeCanvas() {
+    if (!ctx) return;
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    W = window.innerWidth;
+    H = window.innerHeight;
+    canvas.width = Math.round(W * dpr);
+    canvas.height = Math.round(H * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  resizeCanvas();
+  window.addEventListener('resize', resizeCanvas);
+
+  function spawn(n, fromTop) {
+    if (!ctx) return;
+    for (var i = 0; i < n; i++) {
+      var snow = Math.random() < 0.32;
+      particles.push({
+        snow: snow,
+        x: Math.random() * W,
+        y: fromTop ? -20 - Math.random() * H * 0.5 : Math.random() * H * 0.3,
+        vx: (Math.random() - 0.5) * 1.4,
+        vy: snow ? 0.6 + Math.random() * 1.2 : 2 + Math.random() * 2.6,
+        size: snow ? 2 + Math.random() * 3 : 5 + Math.random() * 7,
+        rot: Math.random() * Math.PI * 2,
+        vr: (Math.random() - 0.5) * 0.24,
+        color: snow ? '#ffffff' : COLORS[(Math.random() * COLORS.length) | 0],
+        phase: Math.random() * Math.PI * 2,
+        alpha: 0
+      });
+    }
+  }
+
+  function tick(now) {
+    if (!ctx) { rafId = 0; return; }
+    ctx.clearRect(0, 0, W, H);
+
+    if (now < spawnUntil && now - lastSpawn > 55) {
+      spawn(4, true);
+      lastSpawn = now;
+    }
+
+    for (var i = particles.length - 1; i >= 0; i--) {
+      var p = particles[i];
+      p.phase += 0.02;
+      p.x += p.vx + Math.sin(p.phase) * (p.snow ? 0.8 : 0.5);
+      p.y += p.vy;
+      p.rot += p.vr;
+      p.alpha = Math.min(1, p.alpha + 0.04);
+
+      if (p.y > H + 30 || p.x < -40 || p.x > W + 40) {
+        particles.splice(i, 1);
+        continue;
+      }
+
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      ctx.rotate(p.rot);
+      ctx.globalAlpha = p.alpha;
+      if (p.snow) {
+        ctx.fillStyle = '#fff';
+        ctx.shadowColor = 'rgba(255, 255, 255, .85)';
+        ctx.shadowBlur = 8;
+        ctx.beginPath();
+        ctx.arc(0, 0, p.size, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        ctx.fillStyle = p.color;
+        ctx.fillRect(-p.size / 2, -p.size * 0.3, p.size, p.size * 0.6);
+      }
+      ctx.restore();
+    }
+
+    if (particles.length > 0 || now < spawnUntil) {
+      rafId = requestAnimationFrame(tick);
+    } else {
+      rafId = 0;
+      ctx.clearRect(0, 0, W, H);
+    }
+  }
+
+  function startCelebration() {
+    if (!ctx) return;
+    var now = performance.now();
+    spawnUntil = now + 4200;
+    lastSpawn = 0;
+    spawn(26, false);
+    if (!rafId) rafId = requestAnimationFrame(tick);
+  }
+
+  function stopCelebration() {
+    spawnUntil = 0;
+    particles = [];
+    if (rafId) {
+      cancelAnimationFrame(rafId);
+      rafId = 0;
+    }
+    if (ctx) ctx.clearRect(0, 0, W, H);
+  }
+
+  render();
+})();
+</script>
+</body>
+</html>

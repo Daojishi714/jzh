@@ -171,6 +171,32 @@
 
   .key.op.active { background: #fff; color: #ff9f0a; }
 
+  #bgmBtn {
+    position: fixed;
+    top: 12px;
+    right: 12px;
+    z-index: 30;
+    width: 38px;
+    height: 38px;
+    padding: 0;
+    border: 1px solid rgba(255, 255, 255, .18);
+    border-radius: 50%;
+    background: rgba(28, 28, 30, .72);
+    color: #fff;
+    font-size: 17px;
+    line-height: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    -webkit-appearance: none;
+    appearance: none;
+    cursor: pointer;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  #bgmBtn.off { color: #8e8e93; }
+
   .key.zero {
     grid-column: span 2;
     justify-content: flex-start;
@@ -180,6 +206,9 @@
 </head>
 <body>
 <canvas id="fx"></canvas>
+
+<audio id="bgm" src="bgm.mp3" preload="auto" loop></audio>
+<button type="button" id="bgmBtn" aria-label="关闭背景音乐">🔊</button>
 
 <main class="phone">
   <div class="screen">
@@ -638,6 +667,64 @@
   }
 
   render();
+})();
+</script>
+
+<script>
+(function () {
+  'use strict';
+  var bgm = document.getElementById('bgm');
+  var btn = document.getElementById('bgmBtn');
+  var musicOn = true;
+
+  function tryPlay() {
+    if (!bgm || !musicOn) return;
+    try { bgm.volume = 0.7; } catch (e) {}
+    try {
+      var p = bgm.play();
+      if (p && typeof p.catch === 'function') p.catch(function () {});
+    } catch (e) {}
+  }
+
+  function syncBtn() {
+    if (!btn) return;
+    btn.textContent = musicOn ? '\uD83D\uDD0A' : '\uD83D\uDD07';
+    btn.setAttribute('aria-label', musicOn ? '关闭背景音乐' : '开启背景音乐');
+    btn.classList.toggle('off', !musicOn);
+  }
+
+  /* 微信内置浏览器：WeixinJSBridgeReady 时播放，可绕过自动播放限制 */
+  function bridgeUnlock() {
+    tryPlay();
+    try {
+      if (window.WeixinJSBridge) {
+        window.WeixinJSBridge.invoke('getNetworkType', {}, function () { tryPlay(); });
+      }
+    } catch (e) {}
+  }
+  document.addEventListener('WeixinJSBridgeReady', bridgeUnlock, false);
+  if (window.WeixinJSBridge) bridgeUnlock();
+
+  /* 普通浏览器：能自动播就自动播；被策略拦下则第一次触摸/点击时补播 */
+  window.addEventListener('load', tryPlay);
+  window.addEventListener('touchstart', tryPlay, { passive: true });
+  window.addEventListener('click', tryPlay, { passive: true });
+
+  /* 手动开关 */
+  if (btn) {
+    btn.addEventListener('click', function (e) {
+      e.stopPropagation();
+      if (musicOn) {
+        musicOn = false;
+        try { bgm.pause(); } catch (err) {}
+      } else {
+        musicOn = true;
+        tryPlay();
+      }
+      syncBtn();
+    });
+  }
+  syncBtn();
 })();
 </script>
 </body>
